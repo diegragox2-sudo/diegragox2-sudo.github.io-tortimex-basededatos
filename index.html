@@ -480,6 +480,15 @@ body[data-t=ven] .venta-shell,body[data-t=mov] .venta-shell{border:0;box-shadow:
 .av-h{font:400 1.4rem 'Lilita One',Figtree,sans-serif;color:var(--red);margin-bottom:8px;text-transform:uppercase}
 .av-i{padding:8px 0;border-top:1px solid var(--line);font-size:1.1rem}.av-i small{display:block;color:var(--mut);font-weight:700}
 .av-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+.tipo2 button{font-size:.78rem;padding:14px 2px}.tipo2 button.on.h{background:#38bdf8;border-color:#38bdf8;color:#000}
+.hielera{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 14px}
+.hi-card{background:var(--card);border:3px solid #38bdf8;border-radius:18px;padding:14px 10px;text-align:center;box-shadow:0 5px 0 #38bdf8;display:flex;flex-direction:column;gap:2px}
+.hi-card span{font-weight:800;font-size:.95rem;line-height:1.2;min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.hi-card b{font:400 3.2rem 'Lilita One',Figtree,sans-serif;line-height:1;color:#38bdf8}
+.hi-card small{color:var(--mut);font-weight:800;text-transform:uppercase;font-size:.7rem;letter-spacing:.06em}
+.hi-card.cero{border-color:var(--red);box-shadow:0 5px 0 var(--red);background:#2a0d10}.hi-card.cero b,.hi-card.cero small{color:var(--red)}
+#notasM button.on{background:var(--green);border-color:var(--green);color:#000}
 </style>
 </head>
 <body>
@@ -651,7 +660,13 @@ const Q2=n=>'Q'+(+n||0).toFixed(2);
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?0:x};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const prod=id=>S.productos.find(p=>p.id===id);
-const stockDe=id=>S.mov.reduce((a,m)=>m.pid!==id?a:a+(m.tipo==='entrada'?m.cant:-m.cant),0);
+const tortilla1=()=>S.productos.find(p=>p.cat==='Tortilla'&&!/1\/2|media/i.test(p.nombre));
+const stockDe=id=>{
+  let n=S.mov.reduce((a,m)=>m.pid!==id?a:a+(m.tipo==='entrada'?m.cant:-m.cant),0);
+  const t=tortilla1();
+  if(t&&t.id===id){const cl=new Set(S.productos.filter(p=>p.cat==='Clientes').map(p=>p.id));n-=S.mov.reduce((a,m)=>cl.has(m.pid)&&m.tipo==='venta'?a+m.cant:a,0)}
+  return n;
+};
 const esCliente=p=>!!p&&p.cat==='Clientes';
 const NOM_T1='Tortilla Grande No.14 · 1 lb',NOM_T2='Tortilla Grande No.14 · 1/2 lb';
 const nomV=p=>esCliente(p)&&canalV!=='credito'?NOM_T1:p.nombre;
@@ -954,7 +969,8 @@ function vueltoPedido(){
   v.className='vuelto ok';v.innerHTML=dif===0?'<small>Vuelto</small>Q0.00 · Pago exacto':'<small>Dar de vuelto</small>'+Q2(dif);ok.disabled=false;return dif;
 }
 function registrar(vuelto){
-  const faltan=Object.entries(carro).filter(([id,c])=>!esCliente(prod(id))&&c>stockDe(id)).map(([id])=>prod(id).nombre);
+  const need={};Object.entries(carro).forEach(([id,c])=>{const k=esCliente(prod(id))?(tortilla1()||{}).id:id;if(k)need[k]=(need[k]||0)+c});
+  const faltan=Object.entries(need).filter(([id,c])=>c>stockDe(id)).map(([id])=>prod(id).nombre);
   if(faltan.length&&!confirm('No hay stock suficiente de:\n• '+faltan.join('\n• ')+'\n\n¿Registrar la venta de todos modos?'))return;
   const ts=Date.now(),nota=notaV.trim(),lista=Math.round(totalLista()*100)/100,sub=Math.round(totalCarro()*100)/100,t=Math.round(totalFinal()*100)/100;
   const {lin,objetivo,tc,sc}=repartir();
@@ -1003,7 +1019,7 @@ document.getElementById('cb-ok').onclick=()=>{
 };
 
 /* ---------- Entradas / salidas ---------- */
-let tipoM='entrada';
+let tipoM='hielera';
 const SUBS_F=['Nachos y fajitas','Pizzas','Canastas y chalupas','Botanas','Otras frituras'];
 const subF=p=>/nacho|fajita/i.test(p.nombre)?SUBS_F[0]:/pizz/i.test(p.nombre)?SUBS_F[1]:/canasta|chalupa/i.test(p.nombre)?SUBS_F[2]:/mopa|papalina/i.test(p.nombre)?SUBS_F[3]:SUBS_F[4];
 function gruposMov(l,cat){
@@ -1014,9 +1030,11 @@ function gruposMov(l,cat){
   return out;
 }
 let lote={},notaM='',catM='Todos';
-const NOTAS_M={entrada:['Producción de la mañana','Producción de la tarde','Compra'],salida:['Se quemó','Regalo','Muestra','Se cayó','Vencido']};
+const NOTAS_M={entrada:['Producción del día','Compra'],salida:['Se quemó','Regalo','Muestra','Se cayó','Vencido']};
 function vMov(){
-  const ps=S.productos.filter(p=>!esCliente(p)),sal=tipoM==='salida';
+  const hie=tipoM==='hielera',sal=tipoM==='salida',ps=S.productos.filter(p=>!esCliente(p)&&(!hie||p.cat==='Tortilla'));
+  if(hie)catM='Todos';
+  if(tipoM==='entrada'&&!NOTAS_M.entrada.includes(notaM))notaM='Producción del día';
   const cs=['Todos',...CATS.filter(c=>c!=='Clientes'&&ps.some(p=>p.cat===c)),...[...new Set(ps.map(p=>p.cat))].filter(c=>!CATS.includes(c))];
   const n=Object.keys(lote).length,u=Object.values(lote).reduce((a,c)=>a+c,0);
   const tarjetaM=p=>{const c=lote[p.id]||0,st=stockDe(p.id);
@@ -1024,15 +1042,27 @@ function vMov(){
       <div class="vp-info"><div class="vp-nombre">${esc(p.nombre)}</div><div class="vp-meta"><span class="vp-stock ${st<=0?'agotado':''}">Hay ${st}</span></div></div>
       <div class="cant"><button data-m="${p.id}" aria-label="Quitar uno">−</button><input class="qty" data-q="${p.id}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c}" aria-label="Cantidad de ${esc(p.nombre)}"><button class="mas" data-p="${p.id}" aria-label="Agregar uno">+</button></div></article>`};
   return `<section class="venta-shell ${sal?'es-salida':''}"><div class="vhead">${topbar('Entradas y salidas')}
-    <div class="seg tipo2" id="tipo"><button data-t="entrada" class="${!sal?'on':''}">➕ Entrada</button><button data-t="salida" class="${sal?'on s':''}">➖ Salida / desperdicio</button></div>
-    <div class="chips">${cs.map(c=>`<button data-c="${esc(c)}" class="${c===catM?'on':''}">${esc(c)}</button>`).join('')}</div></div>
-    <p class="nota" style="margin:10px 0 4px">${sal?'Escribe cuánto se perdió, se regaló o se sacó de cada producto. Los que dejes en 0 no se tocan.':'Escribe cuánto se hizo o llegó de cada producto. Los que dejes en 0 no se tocan.'}</p>
-    <div class="panel" style="margin:8px 0 6px"><label for="mn" style="display:block;font-weight:800;font-size:1.05em;margin-bottom:6px">📝 Nota ${sal?'de la salida':'de la entrada'}</label>
-    <div class="chips" id="notasM">${NOTAS_M[tipoM].map(t=>`<button data-n="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-    <input id="mn" maxlength="120" value="${esc(notaM)}" placeholder="${sal?'Escribe el motivo: se quemó, regalo, se cayó…':'Escribe una nota (opcional)'}" style="margin:8px 0 0" aria-label="Nota"></div>
+    <div class="seg tipo2" id="tipo"><button data-t="hielera" class="${hie?'on h':''}">🧊 Hielera</button><button data-t="entrada" class="${tipoM==='entrada'?'on':''}">➕ Entrada</button><button data-t="salida" class="${sal?'on s':''}">➖ Salida</button></div>
+    ${hie?'':`<div class="chips">${cs.map(c=>`<button data-c="${esc(c)}" class="${c===catM?'on':''}">${esc(c)}</button>`).join('')}</div>`}</div>
+    ${hie?hieloHTML(ps):''}
+    ${hie?'<h3 class="vg">Producción del día</h3><p class="nota" style="margin:0 0 6px">Escribe cuántas tortillas se hicieron. Se suman solas a la hielera.</p>':`<p class="nota" style="margin:10px 0 4px">${sal?'Escribe cuánto se perdió, se regaló o se sacó de cada producto. Los que dejes en 0 no se tocan.':'Escribe cuánto se hizo o llegó de cada producto. Los que dejes en 0 no se tocan.'}</p>`}
+    ${hie?'':`<div class="panel" style="margin:8px 0 6px"><label for="mn" style="display:block;font-weight:800;font-size:1.05em;margin-bottom:6px">📝 ${sal?'Nota de la salida':'¿Qué es esta entrada?'}</label>
+    <div class="chips" id="notasM">${NOTAS_M[tipoM].map(t=>`<button data-n="${esc(t)}" class="${t===notaM?'on':''}">${esc(t)}</button>`).join('')}</div>
+    ${tipoM==='entrada'?'':`<input id="mn" maxlength="120" value="${esc(notaM)}" placeholder="${sal?'Escribe el motivo: se quemó, regalo, se cayó…':'Escribe una nota (opcional)'}" style="margin:8px 0 0" aria-label="Nota">`}</div>`}
     ${gruposMov(ps,catM).map(g=>`${g.t?`<h3 class="vg">${esc(g.t)}</h3>`:''}<div class="venta-menu">${g.l.map(tarjetaM).join('')}</div>`).join('')}
-    <div class="total"><div><span id="lt-n">${n} producto${n===1?'':'s'} · ${u} unidad${u===1?'':'es'}</span><b>${sal?'Salida':'Entrada'}</b></div><button class="btn ${sal?'r':''}" id="gm" ${n?'':'disabled'}>Guardar ${sal?'salida':'entrada'}</button></div>
+    ${hie?hieloHoy():''}
+    <div class="total"><div><span id="lt-n">${n} producto${n===1?'':'s'} · ${u} unidad${u===1?'':'es'}</span><b>${hie?'Producción':sal?'Salida':'Entrada'}</b></div><button class="btn ${sal?'r':''}" id="gm" ${n?'':'disabled'}>Guardar ${hie?'producción':sal?'salida':'entrada'}</button></div>
   </section>`;
+}
+function hieloHTML(ps){
+  const cero=ps.filter(p=>stockDe(p.id)<=0);
+  return `<h3 class="vg" style="margin-top:12px">🧊 Hielera · tortillas disponibles</h3>
+  ${cero.length?`<div class="alerta" role="alert"><b>SE ACABÓ</b><span>${cero.map(p=>esc(p.nombre)).join(' · ')}</span></div>`:''}
+  <div class="hielera">${ps.map(p=>{const n=stockDe(p.id);return `<div class="hi-card ${n<=0?'cero':''}"><span>${esc(p.nombre)}</span><b>${n}</b><small>${n<=0?'¡Se acabó!':'en la hielera'}</small></div>`}).join('')}</div>`;
+}
+function hieloHoy(){
+  const hoy=S.mov.filter(m=>m.tipo==='entrada'&&m.nota==='Producción del día'&&dia(new Date(m.ts))===dia()&&prod(m.pid)).sort((a,b)=>b.ts-a.ts);
+  return `${hoy.length?`<h3 class="vg">Producción de hoy</h3><div class="panel">${hoy.map(m=>`<div class="fila"><div class="n"><b>${esc(prod(m.pid).nombre)}</b><small>${hora(m.ts)}</small></div><b>+${m.cant}</b><button class="btn g" data-undo="${m.id}" style="width:auto;padding:8px 12px;font-size:.75rem">Quitar</button></div>`).join('')}</div>`:''}`;
 }
 function setLote(id,c){
   c=Math.max(0,Math.min(9999,Math.floor(c)||0));
@@ -1049,9 +1079,10 @@ function refrescarLote(){
 function bMov(){
   const v=document.getElementById('vista');
   document.getElementById('tipo').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!==tipoM){tipoM=b.dataset.t;lote={};notaM='';render()}};
-  v.querySelector('.chips').onclick=e=>{const b=e.target.closest('button');if(b){catM=b.dataset.c;keep(()=>render())}};
-  document.getElementById('notasM').onclick=e=>{const b=e.target.closest('button');if(b){notaM=b.dataset.n;document.getElementById('mn').value=notaM}};
-  document.getElementById('mn').oninput=e=>{notaM=e.target.value};
+  const ch=v.querySelector('.chips');if(ch)ch.onclick=e=>{const b=e.target.closest('button');if(b){catM=b.dataset.c;keep(()=>render())}};
+  const nm=document.getElementById('notasM');if(nm)nm.onclick=e=>{const b=e.target.closest('button');if(b){notaM=b.dataset.n;const i=document.getElementById('mn');if(i)i.value=notaM;nm.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}};
+  const mn=document.getElementById('mn');if(mn)mn.oninput=e=>{notaM=e.target.value};
+  v.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar esta producción de la hielera?')){op({op:'delMov',id:b.dataset.undo});keep(()=>render());aviso('Producción quitada')}});
   v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>setLote(b.dataset.p,(lote[b.dataset.p]||0)+1));
   v.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setLote(b.dataset.m,(lote[b.dataset.m]||0)-1));
   v.querySelectorAll('.qty').forEach(i=>{
@@ -1062,11 +1093,12 @@ function bMov(){
   });
   document.getElementById('gm').onclick=()=>{
     const ids=Object.keys(lote);if(!ids.length)return aviso('Escribe la cantidad de al menos un producto',1);
-    const ts=Date.now(),nota=notaM.trim(),t=tipoM;
+    const hie=tipoM==='hielera',ts=Date.now(),nota=hie?'Producción del día':notaM.trim(),t=hie?'entrada':tipoM;
+    document.getElementById('gm').disabled=true;
     ids.forEach((id,i)=>op({op:'addMov',mov:{id:nid(),ts:ts+i,pid:id,tipo:t,cant:lote[id],precio:0,nota,canal:'tienda',ticket:''}}));
     const n=ids.length;lote={};notaM='';
     const vv=volverA||'ini';irA(vv);
-    aviso((t==='entrada'?'Entrada':'Salida')+' guardada · '+n+' producto'+(n===1?'':'s'));
+    aviso(hie?'Producción guardada · ya está en la hielera ✔':(t==='entrada'?'Entrada':'Salida')+' guardada · '+n+' producto'+(n===1?'':'s'));
   };
 }
 
