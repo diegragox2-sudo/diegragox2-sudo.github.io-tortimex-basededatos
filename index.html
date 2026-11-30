@@ -671,7 +671,7 @@ const stockDe=id=>{
 const esCliente=p=>!!p&&p.cat==='Clientes';
 const NOM_T1='Tortilla Grande No.14 · 1 lb',NOM_T2='Tortilla Grande No.14 · 1/2 lb';
 const nomV=p=>esCliente(p)&&canalV!=='credito'?((tortilla1()||{}).nombre||NOM_T1):p.nombre;
-const aCredito=p=>esCliente(p)&&(canalV==='tienda'||canalV==='credito'); // en Tienda y Clientes se anotan como tortilla al crédito
+const aCredito=p=>esCliente(p)&&canalV==='credito'; // solo la pestaña Clientes registra al crédito
 const estado=p=>esCliente(p)?'':(stockDe(p.id)<=0?'cero':'');
 const precioDe=(p,canal)=>!esCliente(p)&&canal==='pedidosya'&&p.pp!=null&&p.pp!==''?+p.pp:+p.precio;
 const canalDe=m=>m.canal||'tienda';
@@ -976,7 +976,7 @@ function registrar(vuelto){
   const {lin,objetivo,tc,sc}=repartir();
   const marca=Math.abs(t-lista)>0.004?'~L'+lista.toFixed(2):'';
   const tk=nid()+marca;let k=0;
-  lin.forEach(([id,c],i)=>{const p=prod(id),cn=aCredito(p)?'credito':(canalV==='credito'?'tienda':canalV);
+  lin.forEach(([id,c],i)=>{const p=prod(id),cn=canalV;
     const add=(cant,precio)=>op({op:'addMov',mov:{id:nid(),ts:ts+(k++),pid:id,tipo:'venta',cant,precio,nota,canal:cn,ticket:tk}});
     if(tc===sc&&Math.abs(c*precioVenta(p)*100-objetivo[i])<0.5){add(c,precioVenta(p));return}
     const T=objetivo[i],u=Math.floor(T/c),R=T-u*c;
