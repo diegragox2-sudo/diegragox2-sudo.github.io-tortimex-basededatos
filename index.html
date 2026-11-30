@@ -489,6 +489,7 @@ body[data-t=ven] .venta-shell,body[data-t=mov] .venta-shell{border:0;box-shadow:
 .hi-card small{color:var(--mut);font-weight:800;text-transform:uppercase;font-size:.7rem;letter-spacing:.06em}
 .hi-card.cero{border-color:var(--red);box-shadow:0 5px 0 var(--red);background:#2a0d10}.hi-card.cero b,.hi-card.cero small{color:var(--red)}
 #notasM button.on{background:var(--green);border-color:var(--green);color:#000}
+.hi-num{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-weight:800;font-size:.8rem;color:var(--mut)}.hi-num select{width:auto;padding:6px 8px;font-weight:800}
 </style>
 </head>
 <body>
@@ -621,7 +622,7 @@ async function sync(){
         const ORD=REG.map(r=>r[1]);let ch=false;
         S.productos.forEach(p=>{
           let n=p.nombre;
-          if(p.cat==='Tortilla')n=/1\/2|media/i.test(p.nombre)?NOM_T2:NOM_T1;
+          if(p.cat==='Tortilla')n='Tortilla Grande No.'+((p.nombre.match(/No\.?\s*(\d{2})/)||[])[1]||'14')+(/1\/2|media/i.test(p.nombre)?' · 1/2 lb':' · 1 lb');
           else if(p.cat!=='Clientes'){const r=REG.find(r=>r[0].test(p.nombre));if(r&&(p.cat!=='Bebidas'||/coca|mani|lts|lata/i.test(p.nombre)))n=r[1]}
           if(n!==p.nombre){p.nombre=n;ch=true}});
         const clave=p=>p.cat==='Tortilla'?0:p.cat==='Clientes'?1:(ORD.indexOf(p.nombre)>=0?10+ORD.indexOf(p.nombre):1000);
@@ -669,7 +670,7 @@ const stockDe=id=>{
 };
 const esCliente=p=>!!p&&p.cat==='Clientes';
 const NOM_T1='Tortilla Grande No.14 · 1 lb',NOM_T2='Tortilla Grande No.14 · 1/2 lb';
-const nomV=p=>esCliente(p)&&canalV!=='credito'?NOM_T1:p.nombre;
+const nomV=p=>esCliente(p)&&canalV!=='credito'?((tortilla1()||{}).nombre||NOM_T1):p.nombre;
 const aCredito=p=>esCliente(p)&&(canalV==='tienda'||canalV==='credito'); // en Tienda y Clientes se anotan como tortilla al crédito
 const estado=p=>esCliente(p)?'':(stockDe(p.id)<=0?'cero':'');
 const precioDe=(p,canal)=>!esCliente(p)&&canal==='pedidosya'&&p.pp!=null&&p.pp!==''?+p.pp:+p.precio;
@@ -971,7 +972,6 @@ function vueltoPedido(){
 function registrar(vuelto){
   const need={};Object.entries(carro).forEach(([id,c])=>{const k=esCliente(prod(id))?(tortilla1()||{}).id:id;if(k)need[k]=(need[k]||0)+c});
   const faltan=Object.entries(need).filter(([id,c])=>c>stockDe(id)).map(([id])=>prod(id).nombre);
-  if(faltan.length&&!confirm('No hay stock suficiente de:\n• '+faltan.join('\n• ')+'\n\n¿Registrar la venta de todos modos?'))return;
   const ts=Date.now(),nota=notaV.trim(),lista=Math.round(totalLista()*100)/100,sub=Math.round(totalCarro()*100)/100,t=Math.round(totalFinal()*100)/100;
   const {lin,objetivo,tc,sc}=repartir();
   const marca=Math.abs(t-lista)>0.004?'~L'+lista.toFixed(2):'';
@@ -983,7 +983,7 @@ function registrar(vuelto){
     if(R===0)add(c,u/100);else{add(c-R,u/100);add(R,(u+1)/100)}
   });
   carro={};precioV={};totalV=null;notaV='';notaAbierta=false;render();
-  aviso(CANAL_SEL[canalV]+' · '+Q(t)+(vuelto>0?' · Vuelto '+Q(vuelto):''));
+  aviso(CANAL_SEL[canalV]+' · '+Q(t)+(vuelto>0?' · Vuelto '+Q(vuelto):'')+' ✔'+(faltan.length?' · Ojo: no alcanzaba en la hielera':''),!!faltan.length&&false);
 }
 
 /* ---------- Calculadora de cobro ---------- */
@@ -1032,7 +1032,7 @@ function gruposMov(l,cat){
 let lote={},notaM='',catM='Todos';
 const NOTAS_M={entrada:['Producción del día','Compra'],salida:['Se quemó','Regalo','Muestra','Se cayó','Vencido']};
 function vMov(){
-  const hie=tipoM==='hielera',sal=tipoM==='salida',ps=S.productos.filter(p=>!esCliente(p)&&(!hie||p.cat==='Tortilla'));
+  const hie=tipoM==='hielera',sal=tipoM==='salida',ps=S.productos.filter(p=>!esCliente(p)&&(hie?p.cat==='Tortilla':!(tipoM==='entrada'&&p.cat==='Tortilla')));
   if(hie)catM='Todos';
   if(tipoM==='entrada'&&!NOTAS_M.entrada.includes(notaM))notaM='Producción del día';
   const cs=['Todos',...CATS.filter(c=>c!=='Clientes'&&ps.some(p=>p.cat===c)),...[...new Set(ps.map(p=>p.cat))].filter(c=>!CATS.includes(c))];
@@ -1058,7 +1058,7 @@ function hieloHTML(ps){
   const cero=ps.filter(p=>stockDe(p.id)<=0);
   return `<h3 class="vg" style="margin-top:12px">🧊 Hielera · tortillas disponibles</h3>
   ${cero.length?`<div class="alerta" role="alert"><b>SE ACABÓ</b><span>${cero.map(p=>esc(p.nombre)).join(' · ')}</span></div>`:''}
-  <div class="hielera">${ps.map(p=>{const n=stockDe(p.id);return `<div class="hi-card ${n<=0?'cero':''}"><span>${esc(p.nombre)}</span><b>${n}</b><small>${n<=0?'¡Se acabó!':'en la hielera'}</small></div>`}).join('')}</div>`;
+  <div class="hielera">${ps.map(p=>{const n=stockDe(p.id);return `<div class="hi-card ${n<=0?'cero':''}"><span>${esc(p.nombre)}</span><b>${n}</b><small>${n<=0?'¡Se acabó!':'en la hielera'}</small><label class="hi-num">Número <select data-num="${p.id}" aria-label="Número de tortilla">${[10,11,12,13,14].map(k=>`<option ${(p.nombre.match(/No\.?\s*(\d{2})/)||[])[1]==k?'selected':''}>${k}</option>`).join('')}</select></label></div>`}).join('')}</div>`;
 }
 function hieloHoy(){
   const hoy=S.mov.filter(m=>m.tipo==='entrada'&&m.nota==='Producción del día'&&dia(new Date(m.ts))===dia()&&prod(m.pid)).sort((a,b)=>b.ts-a.ts);
@@ -1082,6 +1082,9 @@ function bMov(){
   const ch=v.querySelector('.chips');if(ch)ch.onclick=e=>{const b=e.target.closest('button');if(b){catM=b.dataset.c;keep(()=>render())}};
   const nm=document.getElementById('notasM');if(nm)nm.onclick=e=>{const b=e.target.closest('button');if(b){notaM=b.dataset.n;const i=document.getElementById('mn');if(i)i.value=notaM;nm.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}};
   const mn=document.getElementById('mn');if(mn)mn.oninput=e=>{notaM=e.target.value};
+  v.querySelectorAll('[data-num]').forEach(sel=>sel.onchange=()=>{const p=prod(sel.dataset.num);
+    p.nombre=p.nombre.replace(/No\.?\s*\d{2}/,'No.'+sel.value);
+    op({op:'setProductos',productos:copia(S.productos)});keep(()=>render());aviso('Tortilla No.'+sel.value+' ✔')});
   v.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar esta producción de la hielera?')){op({op:'delMov',id:b.dataset.undo});keep(()=>render());aviso('Producción quitada')}});
   v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>setLote(b.dataset.p,(lote[b.dataset.p]||0)+1));
   v.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setLote(b.dataset.m,(lote[b.dataset.m]||0)-1));
