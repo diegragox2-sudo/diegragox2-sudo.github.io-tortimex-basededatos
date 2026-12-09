@@ -518,6 +518,23 @@ body[data-t=ven] .venta-shell,body[data-t=mov] .venta-shell{border:0;box-shadow:
 .hielera.est .hi-card.cero{border-color:var(--red);box-shadow:0 5px 0 var(--red)}.hielera.est .hi-card.cero b{color:var(--red)}
 .motivos.dos{grid-template-columns:1fr 1fr}.motivos.uno{grid-template-columns:1fr}.motivos button:disabled{opacity:1;cursor:default}
 .hi-card span{font-size:.85rem}
+
+/* acordeón de tortilla */
+.ac-t,.ac-n{width:100%;display:flex;align-items:center;gap:10px;cursor:pointer;color:#fff;text-align:left}
+.ac-t{margin:6px 0 10px;padding:18px 16px;border:3px solid #fff;border-radius:18px;background:var(--card);box-shadow:0 6px 0 var(--green);font:400 1.45rem 'Lilita One',Figtree,sans-serif}
+.ac-t span{flex:1}.ac-t small{font:800 .8rem Figtree}.ac-t i,.ac-n i{font-style:normal;font-size:.9rem}
+.ac-t.on{background:var(--green);border-color:var(--green);color:#000}
+.ac-n{margin:6px 0 8px 14px;width:calc(100% - 14px);padding:14px 14px;border:2px solid #fff;border-radius:14px;background:#000;font:400 1.1rem 'Lilita One',Figtree,sans-serif}
+.ac-n span{flex:1}.ac-n small{font:800 .75rem Figtree;color:var(--mut)}
+.ac-n em{font-style:normal;font:800 .85rem Figtree;background:var(--green);color:#000;border-radius:99px;padding:3px 10px}
+.ac-n.on{border-color:var(--green)}
+.ac-hijos{margin:0 0 10px 14px}
+.seg.sub2.tres{grid-template-columns:1fr 1fr 1fr}.seg.sub2.tres button{font-size:.8rem;padding-left:4px;padding-right:4px}
+
+/* barra de guardar y motivos: caben en pantallas chicas */
+.venta-shell .total{gap:8px}.venta-shell .total div{min-width:0}.venta-shell .total b{font-size:1.35rem!important}
+.venta-shell .total .btn{flex:none;font-size:.85rem;padding:12px 14px;white-space:nowrap}
+.motivos button{font-size:.95rem;padding:16px 2px}
 </style>
 </head>
 <body>
@@ -768,7 +785,7 @@ function invDia(f){
   };
   const t=S.productos.filter(p=>p.cat==='Tortilla'&&!oculto(p));
   return [grupo('Hielera',t,'h'),grupo('Estantería',t,'e'),
-    ...CATS_ENT.map(c=>grupo(c,S.productos.filter(p=>p.cat===c&&!oculto(p)),null))].filter(Boolean);
+    ...['Frituras','Lácteos','Bebidas'].map(c=>grupo(c,S.productos.filter(p=>catMov(p)===c&&!oculto(p)),null))].filter(Boolean);
 }
 function tortDia(f){
   const g={};
@@ -1056,63 +1073,70 @@ document.getElementById('cb-ok').onclick=()=>{
 };
 
 /* ---------- Producción, entradas y salidas ---------- */
-let tipoM='prod',subP='h',motivoM='Regalo',numT='Todas',ubiS='h';
+let tipoM='prod',subP='h',motivoM='Regalo',openT=true,openN={};
 const MOTIVOS=['Regalo','Muestra','Vencido'];
-const CATS_ENT=['Frituras','Lácteos','Bebidas'],CATS_SAL=['Tortilla','Frituras','Lácteos','Bebidas'];
+const CATS_ENT=['Frituras','Tostadas','Tacos','Lácteos','Bebidas'],CATS_OTR=CATS_ENT;
+const catMov=p=>p.cat==='Tostadas'||p.cat==='Tacos'?'Frituras':p.cat;
 const SUBS_F=['Nachos y fajitas','Pizzas','Canastas y chalupas','Botanas','Otras frituras'];
 const subF=p=>/nacho|fajita/i.test(p.nombre)?SUBS_F[0]:/pizz/i.test(p.nombre)?SUBS_F[1]:/canasta|chalupa/i.test(p.nombre)?SUBS_F[2]:/mopa|papalina/i.test(p.nombre)?SUBS_F[3]:SUBS_F[4];
 function gruposMov(l,cat){
   const orden=CATS.filter(c=>c!=='Clientes'),out=[];
-  orden.forEach(c=>{if(cat!=='Todos'&&c!==cat)return;const x=l.filter(p=>p.cat===c);if(!x.length)return;
-    if(c==='Frituras')SUBS_F.forEach(t=>{const y=x.filter(p=>subF(p)===t);if(y.length)out.push({t:cat==='Todos'?'Frituras · '+t:t,l:y})});
+  orden.forEach(c=>{if(c==='Tostadas'||c==='Tacos')return;if(cat!=='Todos'&&c!==cat)return;const x=l.filter(p=>catMov(p)===c);if(!x.length)return;
+    if(c==='Frituras'){const pre=cat==='Todos'?'Frituras · ':'';
+      [['Tostadas',l.filter(p=>p.cat==='Tostadas')],['Tacos',l.filter(p=>p.cat==='Tacos')]].forEach(([t,y])=>{if(y.length)out.push({t:pre+t,l:y})});
+      SUBS_F.forEach(t=>{const y=x.filter(p=>p.cat==='Frituras'&&subF(p)===t);if(y.length)out.push({t:pre+t,l:y})})}
     else out.push({t:cat==='Todos'?c:'',l:x})});
   return out;
 }
 let lote={},catM='Todos';
 const activos=()=>S.productos.filter(p=>!esCliente(p)&&!oculto(p));
 const numDe=p=>(p.nombre.match(/No\.(\d+)/)||[])[1]||'';
+const esTort=()=>tipoM==='prod'||(tipoM==='salida'&&subP!=='o');
 function psMov(){
-  if(tipoM==='prod')return activos().filter(p=>p.cat==='Tortilla'&&(numT==='Todas'||numDe(p)===numT));
+  if(esTort())return activos().filter(p=>p.cat==='Tortilla');
   if(tipoM==='entrada')return activos().filter(p=>CATS_ENT.includes(p.cat));
-  return activos().filter(p=>CATS_SAL.includes(p.cat)&&(p.cat!=='Tortilla'||numT==='Todas'||numDe(p)===numT));
+  return activos().filter(p=>CATS_OTR.includes(p.cat));
 }
-const lugarMov=p=>p.cat==='Tortilla'?((tipoM==='prod'?subP:ubiS)==='e'?'estanteria':'hielera'):'tienda';
-const hayDe=p=>p.cat==='Tortilla'?stockLoc(p.id,(tipoM==='prod'?subP:ubiS)==='e'?'e':'h'):stockDe(p.id);
+const lugarMov=p=>p.cat==='Tortilla'?(subP==='e'?'estanteria':'hielera'):'tienda';
+const hayDe=p=>p.cat==='Tortilla'?stockLoc(p.id,subP==='e'?'e':'h'):stockDe(p.id);
 const notaMov=()=>tipoM==='prod'?'Producción del día':tipoM==='entrada'?'Compra':motivoM;
+const libra=p=>/1\/2/.test(p.nombre)?'MEDIA LIBRA':'UNA LIBRA';
 function vMov(){
-  const sal=tipoM==='salida',prd=tipoM==='prod',hie=prd&&subP==='h',ps=psMov();
-  const cs=['Todos',...CATS.filter(c=>c!=='Clientes'&&ps.some(p=>p.cat===c))];
+  const sal=tipoM==='salida',prd=tipoM==='prod',tort=esTort(),ps=psMov();
+  const cs=['Todos',...CATS.filter(c=>c!=='Clientes'&&ps.some(p=>catMov(p)===c))];
   if(!cs.includes(catM))catM='Todos';
-  const nums=['Todas','10','12','14','16'],selNum=(prd||(sal&&ps.some(p=>p.cat==='Tortilla')))?`<div class="chips" id="nums">${nums.map(k=>`<button data-k="${k}" class="${k===numT?'on':''}">${k==='Todas'?'TODAS':'N.º '+k}</button>`).join('')}</div>`:'';
   const n=Object.keys(lote).length,u=Object.values(lote).reduce((a,c)=>a+c,0);
-  const tarjetaM=p=>{const c=lote[p.id]||0,st=hayDe(p);
+  const tarjetaM=(p,corto)=>{const c=lote[p.id]||0,st=hayDe(p);
     return `<article class="venta-producto${c?' sel':''}" data-id="${p.id}"><div class="vp-icon" aria-hidden="true">${icono(p)}</div>
-      <div class="vp-info"><div class="vp-nombre">${esc(p.nombre)}</div><div class="vp-meta"><span class="vp-stock ${st<=0?'agotado':''}">HAY ${st}</span></div></div>
+      <div class="vp-info"><div class="vp-nombre">${esc(corto?libra(p):p.nombre)}</div><div class="vp-meta"><span class="vp-stock ${st<=0?'agotado':''}">HAY ${st}</span></div></div>
       <div class="cant"><button data-m="${p.id}" aria-label="Quitar uno">−</button><input class="qty" data-q="${p.id}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c}" aria-label="Cantidad de ${esc(p.nombre)}"><button class="mas" data-p="${p.id}" aria-label="Agregar uno">+</button></div></article>`};
   const etiqueta=prd?'PRODUCCIÓN':sal?'SALIDA':'ENTRADA';
+  const tabs=prd||sal?`<div class="seg tipo2 sub2 ${sal?'tres':''}" id="sub"><button data-s="h" class="${subP==='h'?'on h':''}">🧊 HIELERA</button><button data-s="e" class="${subP==='e'?'on':''}">🗄️ ESTANTERÍA</button>${sal?`<button data-s="o" class="${subP==='o'?'on':''}">📦 OTROS</button>`:''}</div>`:'';
+  const chips=!tort&&cs.length>2?`<div class="chips" id="cats">${cs.map(c=>`<button data-c="${esc(c)}" class="${c===catM?'on':''}">${esc(c)}</button>`).join('')}</div>`:'';
+  let cuerpo;
+  if(tort){
+    const sumSt=ps.reduce((a,p)=>a+Math.max(0,hayDe(p)),0),selT=ps.reduce((a,p)=>a+(lote[p.id]||0),0);
+    cuerpo=`<button class="ac-t ${openT?'on':''}" id="act" aria-expanded="${openT}"><span>🫓 TORTILLA</span><small>HAY ${sumSt}${selT?` · +${selT}`:''}</small><i>${openT?'▲':'▼'}</i></button>`+
+    (openT?['10','12','14','16'].map(k=>{const rs=ps.filter(p=>numDe(p)===k);if(!rs.length)return '';
+      const st=rs.reduce((a,p)=>a+Math.max(0,hayDe(p)),0),sel=rs.reduce((a,p)=>a+(lote[p.id]||0),0),ab=!!openN[k];
+      return `<button class="ac-n ${ab?'on':''}" data-num="${k}" aria-expanded="${ab}"><span>NÚMERO ${k}</span><small>HAY ${st}</small>${sel?`<em>${sal?'−':'+'}${sel}</em>`:''}<i>${ab?'▲':'▼'}</i></button>${ab?`<div class="venta-menu ac-hijos">${rs.map(p=>tarjetaM(p,1)).join('')}</div>`:''}`}).join(''):'');
+  }else cuerpo=gruposMov(ps,catM).map(g=>`${g.t?`<h3 class="vg">${esc(g.t)}</h3>`:''}<div class="venta-menu">${g.l.map(p=>tarjetaM(p,0)).join('')}</div>`).join('');
+  const ayuda=prd?(subP==='h'?'Toca TORTILLA, elige el número y escribe cuántas hiciste. Se suman a la hielera.':'Toca TORTILLA, elige el número y escribe cuántas dejaste en la estantería.'):
+    sal?(subP==='o'?'Escribe cuánto sale de cada producto.':'Toca TORTILLA, elige el número y escribe cuántas salen de '+(subP==='e'?'la estantería.':'la hielera.')):'Escribe cuánto llegó de cada producto.';
   return `<section class="venta-shell ${sal?'es-salida':''}"><div class="vhead">${topbar('Entradas y salidas')}
     <div class="seg tipo2" id="tipo"><button data-t="prod" class="${prd?'on h':''}">🏭 PRODUCCIÓN</button><button data-t="entrada" class="${tipoM==='entrada'?'on':''}">➕ ENTRADAS</button><button data-t="salida" class="${sal?'on s':''}">➖ SALIDAS</button></div>
-    ${prd?`<div class="seg tipo2 sub2" id="sub"><button data-s="h" class="${hie?'on h':''}">🧊 HIELERA</button><button data-s="e" class="${!hie?'on':''}">🗄️ ESTANTERÍA</button></div>`:''}
-    ${prd?selNum:`<div class="chips" id="cats">${cs.map(c=>`<button data-c="${esc(c)}" class="${c===catM?'on':''}">${esc(c)}</button>`).join('')}</div>${selNum}`}</div>
-    ${prd?hieloHTML(ps,subP):''}
-    ${sal?`<div class="panel" style="margin:10px 0 6px"><h3 class="vg" style="margin:0 0 8px">¿POR QUÉ SALE?</h3><div class="motivos" id="motivos">${MOTIVOS.map(t=>`<button data-n="${t}" class="${t===motivoM?'on':''}">${t.toUpperCase()}</button>`).join('')}</div>
-      <h3 class="vg" style="margin:14px 0 8px">LA TORTILLA SALE DE</h3><div class="motivos dos" id="ubi"><button data-u="h" class="${ubiS==='h'?'on':''}">🧊 HIELERA</button><button data-u="e" class="${ubiS==='e'?'on':''}">🗄️ ESTANTERÍA</button></div></div>`:''}
+    ${tabs}${chips}</div>
+    ${sal?`<div class="panel" style="margin:10px 0 6px"><h3 class="vg" style="margin:0 0 8px">¿POR QUÉ SALE?</h3><div class="motivos" id="motivos">${MOTIVOS.map(t=>`<button data-n="${t}" class="${t===motivoM?'on':''}">${t.toUpperCase()}</button>`).join('')}</div></div>`:''}
     ${tipoM==='entrada'?'<div class="panel" style="margin:10px 0 6px"><div class="motivos uno"><button class="on" disabled>🛒 COMPRA</button></div></div>':''}
-    <p class="nota" style="margin:10px 0 4px">${prd?(hie?'Escribe cuántas tortillas se hicieron. Se suman solas a la hielera.':'Escribe cuántas tortillas se dejaron en la estantería.'):sal?'Escribe cuánto sale de cada producto. Se descuenta solo de las existencias.':'Escribe cuánto llegó de cada producto. Se suma solo a las existencias.'}</p>
-    ${gruposMov(ps,catM).map(g=>`${g.t?`<h3 class="vg">${esc(g.t)}</h3>`:''}<div class="venta-menu">${g.l.map(tarjetaM).join('')}</div>`).join('')}
+    <p class="nota" style="margin:10px 0 8px">${ayuda}</p>
+    ${cuerpo}
     ${hoyMov(ps)}
     <div class="total"><div><span id="lt-n">${n} producto${n===1?'':'s'} · ${u} unidad${u===1?'':'es'}</span><b>${etiqueta}</b></div><button class="btn ${sal?'r':''}" id="gm" ${n?'':'disabled'}>GUARDAR ${etiqueta}</button></div>
   </section>`;
 }
-function hieloHTML(ps,sub){
-  const e=sub==='e',loc=e?'e':'h',cero=ps.filter(p=>stockLoc(p.id,loc)<=0);
-  return `<h3 class="vg" style="margin-top:12px">${e?'🗄️ ESTANTERÍA':'🧊 HIELERA'} · TORTILLAS DISPONIBLES</h3>
-  ${cero.length===ps.length&&ps.length?`<div class="alerta" role="alert"><b>SE ACABÓ</b><span>No hay tortilla ${e?'en la estantería':'en la hielera'}${ps.length<8?' de este número':''}</span></div>`:''}
-  <div class="hielera ${e?'est':''}">${ps.map(p=>{const n=stockLoc(p.id,loc);return `<div class="hi-card ${n<=0?'cero':''}"><span>${esc(p.nombre)}</span><b>${n}</b><small>${n<=0?'¡SE ACABÓ!':e?'EN LA ESTANTERÍA':'EN LA HIELERA'}</small></div>`}).join('')}</div>`;
-}
 function hoyMov(ps){
   const ids=new Set(ps.map(p=>p.id)),nm=notaMov(),tp=tipoM==='salida'?'salida':'entrada',lg=m=>prod(m.pid).cat==='Tortilla'?(enEst(m)?' · estantería':' · hielera'):'';
-  const hoy=S.mov.filter(m=>m.tipo===tp&&ids.has(m.pid)&&dia(new Date(m.ts))===dia()&&(tipoM==='salida'||m.nota===nm)&&(tipoM!=='prod'||(m.canal==='estanteria')===(subP==='e'))).sort((a,b)=>b.ts-a.ts);
+  const hoy=S.mov.filter(m=>m.tipo===tp&&ids.has(m.pid)&&dia(new Date(m.ts))===dia()&&(tipoM==='salida'||m.nota===nm)&&(tipoM==='entrada'||subP==='o'||(m.canal==='estanteria')===(subP==='e'))).sort((a,b)=>b.ts-a.ts);
   return hoy.length?`<h3 class="vg">REGISTRADO HOY</h3><div class="panel">${hoy.map(m=>`<div class="fila"><div class="n"><b>${esc(prod(m.pid).nombre)}</b><small>${hora(m.ts)}${tp==='salida'&&m.nota?' · '+esc(m.nota):''}${lg(m)}</small></div><b>${tp==='salida'?'−':'+'}${m.cant}</b><button class="btn g" data-undo="${m.id}" style="width:auto;padding:8px 12px;font-size:.75rem">QUITAR</button></div>`).join('')}</div>`:'';
 }
 function setLote(id,c){
@@ -1129,12 +1153,12 @@ function refrescarLote(){
 }
 function bMov(){
   const v=document.getElementById('vista');
-  document.getElementById('tipo').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!==tipoM){tipoM=b.dataset.t;lote={};catM='Todos';numT='Todas';render()}};
-  const sb=document.getElementById('sub');if(sb)sb.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.s!==subP){subP=b.dataset.s;lote={};numT='Todas';render()}};
+  document.getElementById('tipo').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!==tipoM){tipoM=b.dataset.t;lote={};catM='Todos';if(tipoM!=='salida'&&subP==='o')subP='h';render()}};
+  const sb=document.getElementById('sub');if(sb)sb.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.s!==subP){subP=b.dataset.s;lote={};catM='Todos';render()}};
   const ch=document.getElementById('cats');if(ch)ch.onclick=e=>{const b=e.target.closest('button');if(b){catM=b.dataset.c;keep(()=>render())}};
-  const nu=document.getElementById('nums');if(nu)nu.onclick=e=>{const b=e.target.closest('button');if(b){numT=b.dataset.k;keep(()=>render())}};
-  const ub=document.getElementById('ubi');if(ub)ub.onclick=e=>{const b=e.target.closest('button');if(b){ubiS=b.dataset.u;keep(()=>render())}};
-  const mv=document.getElementById('motivos');if(mv)mv.onclick=e=>{const b=e.target.closest('button');if(b){motivoM=b.dataset.n;mv.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));keep(()=>render())}};
+  const at=document.getElementById('act');if(at)at.onclick=()=>{openT=!openT;keep(()=>render())};
+  v.querySelectorAll('[data-num]').forEach(b=>b.onclick=()=>{openN[b.dataset.num]=!openN[b.dataset.num];keep(()=>render())});
+  const mv=document.getElementById('motivos');if(mv)mv.onclick=e=>{const b=e.target.closest('button');if(b){motivoM=b.dataset.n;keep(()=>render())}};
   v.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{if(confirm('¿Quitar este registro?')){op({op:'delMov',id:b.dataset.undo});keep(()=>render());aviso('Registro quitado')}});
   v.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>setLote(b.dataset.p,(lote[b.dataset.p]||0)+1));
   v.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setLote(b.dataset.m,(lote[b.dataset.m]||0)-1));
@@ -1151,7 +1175,8 @@ function bMov(){
     document.getElementById('gm').disabled=true;
     ids.forEach((id,i)=>op({op:'addMov',mov:{id:nid(),ts:ts+i,pid:id,tipo:t,cant:lote[id],precio:0,nota,canal:lugarMov(prod(id)),ticket:''}}));
     const n=ids.length;lote={};
-    const vv=volverA||'ini';irA(vv);
+    /* se queda en la misma pantalla para seguir anotando */
+    keep(()=>render());
     aviso((tipoM==='prod'?'Producción':t==='entrada'?'Entrada':'Salida ('+nota+')')+' guardada · '+n+' producto'+(n===1?'':'s')+' ✔');
   };
 }
