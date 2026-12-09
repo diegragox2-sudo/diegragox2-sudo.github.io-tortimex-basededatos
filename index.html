@@ -1108,7 +1108,7 @@ function vMov(){
   const n=Object.keys(lote).length,u=Object.values(lote).reduce((a,c)=>a+c,0);
   const tarjetaM=(p,corto)=>{const c=lote[p.id]||0,st=hayDe(p);
     return `<article class="venta-producto${c?' sel':''}" data-id="${p.id}"><div class="vp-icon" aria-hidden="true">${icono(p)}</div>
-      <div class="vp-info"><div class="vp-nombre">${esc(corto?libra(p):p.nombre)}</div><div class="vp-meta"><span class="vp-stock ${st<=0?'agotado':''}">HAY ${st}</span></div></div>
+      <div class="vp-info"><div class="vp-nombre">${esc(corto?libra(p):p.nombre)}</div><div class="vp-meta"><span class="vp-stock ${st<=0?'agotado':''}">EXISTENCIA ${st}</span></div></div>
       <div class="cant"><button data-m="${p.id}" aria-label="Quitar uno">−</button><input class="qty" data-q="${p.id}" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${c}" aria-label="Cantidad de ${esc(p.nombre)}"><button class="mas" data-p="${p.id}" aria-label="Agregar uno">+</button></div></article>`};
   const etiqueta=prd?'PRODUCCIÓN':sal?'SALIDA':'ENTRADA';
   const tabs=prd||sal?`<div class="seg tipo2 sub2 ${sal?'tres':''}" id="sub"><button data-s="h" class="${subP==='h'?'on h':''}">🧊 HIELERA</button><button data-s="e" class="${subP==='e'?'on':''}">🗄️ ESTANTERÍA</button>${sal?`<button data-s="o" class="${subP==='o'?'on':''}">📦 OTROS</button>`:''}</div>`:'';
@@ -1116,10 +1116,10 @@ function vMov(){
   let cuerpo;
   if(tort){
     const sumSt=ps.reduce((a,p)=>a+Math.max(0,hayDe(p)),0),selT=ps.reduce((a,p)=>a+(lote[p.id]||0),0);
-    cuerpo=`<button class="ac-t ${openT?'on':''}" id="act" aria-expanded="${openT}"><span>🫓 TORTILLA</span><small>HAY ${sumSt}${selT?` · +${selT}`:''}</small><i>${openT?'▲':'▼'}</i></button>`+
+    cuerpo=`<button class="ac-t ${openT?'on':''}" id="act" aria-expanded="${openT}"><span>🫓 TORTILLA</span><small>EXISTENCIA ${sumSt}${selT?` · +${selT}`:''}</small><i>${openT?'▲':'▼'}</i></button>`+
     (openT?['10','12','14','16'].map(k=>{const rs=ps.filter(p=>numDe(p)===k);if(!rs.length)return '';
       const st=rs.reduce((a,p)=>a+Math.max(0,hayDe(p)),0),sel=rs.reduce((a,p)=>a+(lote[p.id]||0),0),ab=!!openN[k];
-      return `<button class="ac-n ${ab?'on':''}" data-num="${k}" aria-expanded="${ab}"><span>NÚMERO ${k}</span><small>HAY ${st}</small>${sel?`<em>${sal?'−':'+'}${sel}</em>`:''}<i>${ab?'▲':'▼'}</i></button>${ab?`<div class="venta-menu ac-hijos">${rs.map(p=>tarjetaM(p,1)).join('')}</div>`:''}`}).join(''):'');
+      return `<button class="ac-n ${ab?'on':''}" data-num="${k}" aria-expanded="${ab}"><span>NÚMERO ${k}</span><small>EXISTENCIA ${st}</small>${sel?`<em>${sal?'−':'+'}${sel}</em>`:''}<i>${ab?'▲':'▼'}</i></button>${ab?`<div class="venta-menu ac-hijos">${rs.map(p=>tarjetaM(p,1)).join('')}</div>`:''}`}).join(''):'');
   }else cuerpo=gruposMov(ps,catM).map(g=>`${g.t?`<h3 class="vg">${esc(g.t)}</h3>`:''}<div class="venta-menu">${g.l.map(p=>tarjetaM(p,0)).join('')}</div>`).join('');
   const ayuda=prd?(subP==='h'?'Toca TORTILLA, elige el número y escribe cuántas hiciste. Se suman a la hielera.':'Toca TORTILLA, elige el número y escribe cuántas dejaste en la estantería.'):
     sal?(subP==='o'?'Escribe cuánto sale de cada producto.':'Toca TORTILLA, elige el número y escribe cuántas salen de '+(subP==='e'?'la estantería.':'la hielera.')):'Escribe cuánto llegó de cada producto.';
