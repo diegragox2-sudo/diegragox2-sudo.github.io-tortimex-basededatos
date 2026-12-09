@@ -890,7 +890,7 @@ const icono=p=>{
   };
 function vVender(){
   const cli=canalV==='credito';
-  const lista=cli?S.productos.filter(esCliente):S.productos.filter(p=>oculto(p)?false:esCliente(p)?(catV==='Tortilla'||catV==='Todos'):(catV==='Todos'||p.cat===catV));
+  const lista=cli?S.productos.filter(esCliente):S.productos.filter(p=>oculto(p)||esCliente(p)?false:(catV==='Todos'||p.cat===catV));
   if(!cli&&catV==='Todos'){const cl=lista.filter(esCliente),r=lista.filter(p=>!esCliente(p));let i=-1;r.forEach((p,j)=>{if(p.cat==='Tortilla')i=j});r.splice(i+1,0,...cl);lista.splice(0,lista.length,...r)}
   const tot=totalCarro(),n=Object.values(carro).reduce((a,c)=>a+c,0);
   const ph=cli?'Nombre del cliente':canalV==='transferencia'?'Quién transfirió / referencia':canalV==='tarjeta'?'Referencia (opcional)':canalV==='pedidosya'?'N.º de pedido (opcional)':'Nota (opcional)';
